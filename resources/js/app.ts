@@ -34,6 +34,10 @@ void createInertiaApp({
     progress: {
         color: '#4B5563',
     },
+    // A CSP de produção só aceita <style> com o nonce da requisição (app.blade.php).
+    nonce:
+        document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')
+            ?.nonce || undefined,
 });
 
 // This will set light / dark mode on page load...

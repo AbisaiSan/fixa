@@ -36,6 +36,15 @@ test('content security policy uses a per-request nonce for scripts', function ()
     expect($second->headers->get('Content-Security-Policy'))->not->toContain($nonce);
 });
 
+test('the page hands the csp nonce to the styles injected at runtime', function () {
+    $response = $this->get('/entrar');
+
+    preg_match("/'nonce-([^']+)'/", $response->headers->get('Content-Security-Policy'), $matches);
+
+    // O app.ts lê esta meta e a passa ao Inertia, que injeta <style> na barra de progresso.
+    $response->assertSee('<meta property="csp-nonce" nonce="'.$matches[1].'">', false);
+});
+
 test('error pages also carry the security headers', function () {
     $this->get('/does-not-exist')
         ->assertNotFound()

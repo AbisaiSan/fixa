@@ -3,6 +3,8 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        {{-- Nonce para os <style> que o Inertia injeta (barra de progresso), lido pelo app.ts --}}
+        <meta property="csp-nonce" nonce="{{ Vite::cspNonce() }}">
 
         {{-- Define o tema antes da pintura para evitar piscar; "Automático" segue o sistema --}}
         <script nonce="{{ Vite::cspNonce() }}">

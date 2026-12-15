@@ -71,7 +71,7 @@ Para conferir se o pacote corrigido já saiu: `./vendor/bin/sail root-shell -c "
 | Nginx | Ubuntu | 1.24.0 |
 | ClamAV | Ubuntu | 1.5.5 |
 | Composer | instalador oficial | 2.11.4 |
-| cloudflared | repositório da Cloudflare | 2026.12.0 |
+| Tailscale | repositório da Tailscale | 1.106.6 |
 
 Instalado em 15/12/2026. Para atualizar: `ssh fixa-prod 'apt-get update && apt-get upgrade -y && systemctl restart php8.5-fpm fixa-queue fixa-scheduler'`. O servidor já está no PHP 8.5.13, à frente do container local (8.5.12).
 

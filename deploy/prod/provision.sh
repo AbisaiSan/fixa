@@ -3,11 +3,13 @@
 # Endurece o acesso, roda o provision comum (deploy/hml/provision.sh) em modo produção
 # e acrescenta o que a VPS precisa e a VM da Oracle não precisava.
 # Roda no servidor como root, a partir de /tmp/fixa-deploy (pastas hml e prod mais o .env.example):
-#   APP_URL=https://fixa.exemplo.com.br bash /tmp/fixa-deploy/prod/provision.sh
+#   APP_URL=https://fixa-prod.SEU-TAILNET.ts.net bash /tmp/fixa-deploy/prod/provision.sh
+# O acesso web é só pelo Tailscale (tailscale serve). Na primeira vez, autorize a máquina
+# com `tailscale up --hostname=fixa-prod` e rode o script de novo.
 # Idempotente. Nunca imprime segredos.
 set -euo pipefail
 
-: "${APP_URL:?Informe APP_URL, por exemplo https://fixa.exemplo.com.br}"
+: "${APP_URL:?Informe APP_URL, por exemplo https://fixa-prod.SEU-TAILNET.ts.net}"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP=/var/www/fixa
@@ -26,12 +28,14 @@ EOF
 sshd -t
 systemctl reload ssh
 
-step "Firewall: só a porta 22 entra (a web chega pelo túnel de saída da Cloudflare)"
+step "Firewall: só a porta 22 entra (a web chega pelo Tailscale, criptografado e só para os seus aparelhos)"
 apt-get update -q
 apt-get install -yq ufw
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow 22/tcp
+# Conexão direta do Tailscale (WireGuard, só aceita aparelhos da sua conta); sem ela o tráfego passa por relay.
+ufw allow 41641/udp
 ufw --force enable
 
 step "Swap de 2 GB (4 GB de RAM com PostgreSQL, Redis, PHP e ClamAV)"
@@ -55,14 +59,26 @@ sed -i 's/^ConcurrentDatabaseReload .*/ConcurrentDatabaseReload no/' /etc/clamav
 grep -q '^ConcurrentDatabaseReload ' /etc/clamav/clamd.conf || echo 'ConcurrentDatabaseReload no' >> /etc/clamav/clamd.conf
 systemctl restart clamav-daemon
 
-step "cloudflared (repositório oficial da Cloudflare)"
-if ! command -v cloudflared >/dev/null; then
-    install -d -m 755 /usr/share/keyrings
-    curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
-    echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' \
-        > /etc/apt/sources.list.d/cloudflared.list
+step "Tailscale (repositório oficial) e HTTPS pelo tailscale serve"
+if ! command -v tailscale >/dev/null; then
+    curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+    curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list
     apt-get update -q
-    apt-get install -yq cloudflared
+    apt-get install -yq tailscale
+fi
+# O cloudflared da primeira versão deste script não é mais usado.
+if dpkg -s cloudflared >/dev/null 2>&1; then
+    apt-get purge -yq cloudflared
+    rm -f /etc/apt/sources.list.d/cloudflared.list /usr/share/keyrings/cloudflare-main.gpg
+fi
+# Quem chega ao Nginx é o tailscale serve, em 127.0.0.1, com o IP do aparelho no X-Forwarded-For.
+sed -i 's/real_ip_header CF-Connecting-IP;/real_ip_header X-Forwarded-For;/' /etc/nginx/sites-available/fixa
+nginx -t
+systemctl reload nginx
+if tailscale status >/dev/null 2>&1; then
+    tailscale serve --bg --https=443 http://127.0.0.1:80
+else
+    echo "Tailscale sem login: rode tailscale up --hostname=fixa-prod, autorize e rode este script de novo."
 fi
 
 step "Backup diário dos arquivos das aulas (14 dias, em /var/backups/fixa-files)"
@@ -74,6 +90,6 @@ EOF
 step "Resumo"
 free -h | head -2
 swapon --show
-ufw status | head -5
-cloudflared --version
+ufw status | head -6
+tailscale serve status 2>/dev/null || true
 echo "Pronto. Próximo passo: deploy/prod/deploy.sh no Mac."

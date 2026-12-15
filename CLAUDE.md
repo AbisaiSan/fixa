@@ -40,6 +40,8 @@ Acesso pelo celular: Tailscale com `tailscale serve --bg 8080` e assets compilad
 
 Homologação: VM da Oracle atrás do Cloudflare Tunnel e Access (ADR 0006). `deploy/hml/provision.sh` prepara a VM, `deploy/hml/deploy.sh` publica o commit atual pelo atalho `ssh fixa-hml`. Passo a passo em `plan-hml/`.
 
+Produção: VPS KVM 1 da Hostinger, Ubuntu 24.04 (ADR 0007). `deploy/prod/provision.sh` endurece o acesso e reaproveita o provision da homologação; `deploy/prod/deploy.sh` publica o commit atual pelo atalho `ssh fixa-prod`. Dados reais: nunca rode comandos destrutivos nem seeders lá.
+
 Os comandos `npm` e o `composer test` rodam no host, não no container: o Vite+ tem binário nativo do macOS, e o Pest acessa o PostgreSQL do Sail por `127.0.0.1`.
 
 ## Estrutura

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Publica o commit atual na homologação (ADR 0006). Roda no Mac: deploy/hml/deploy.sh
 # Só envia arquivos versionados (git archive) mais o public/build, então nada
-# ignorado pelo Git, como .env ou tests/aulas-reais, sai do computador.
+# ignorado pelo Git, como .env ou tests/aulas-reais, sai do computador. Sem --chmod: o
+# rsync do macOS (openrsync) não aceita, e o git archive já entrega 644 e 755.
 set -euo pipefail
 
-HOST="${FIXA_HML_HOST:-fixa-hml}"
+HOST="${FIXA_DEPLOY_HOST:-fixa-hml}"
 APP=/var/www/fixa
 cd "$(git rev-parse --show-toplevel)"
 
@@ -21,7 +22,7 @@ trap 'rm -rf "$BUILD"' EXIT
 git archive HEAD | tar -x -C "$BUILD"
 cp -R public/build "$BUILD/public/build"
 
-rsync -rlptz --delete --chmod=D755,F644 --rsync-path="sudo -u www-data rsync" \
+rsync -rlptz --delete --rsync-path="sudo -u www-data rsync" \
     --exclude '/.env' --exclude '/vendor/' --exclude '/storage/' \
     --exclude '/bootstrap/cache/' --exclude '/public/storage' \
     "$BUILD/" "$HOST:$APP/"

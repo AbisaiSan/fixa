@@ -1,5 +1,5 @@
 [Unit]
-Description=Fixa, agendador (homologação)
+Description=Fixa, agendador
 After=network.target postgresql.service redis-server.service
 
 [Service]

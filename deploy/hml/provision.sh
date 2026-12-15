@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Prepara a VM de homologação do Fixa: Ubuntu 24.04 ARM na Oracle Always Free (ADR 0006).
-# Roda na VM como root, a partir de /tmp/fixa-hml (esta pasta mais o .env.example):
+# Prepara o servidor do Fixa no Ubuntu 24.04 (homologação, ADR 0006; produção, ADR 0007).
+# Roda no servidor como root, a partir de /tmp/fixa-hml (esta pasta mais o .env.example):
 #   sudo APP_URL=https://fixa-hml.exemplo.com.br bash /tmp/fixa-hml/provision.sh
+# A produção chama este script por deploy/prod/provision.sh, com FIXA_APP_ENV e FIXA_DB.
 # Idempotente: rodar de novo só reaplica a configuração. Nunca imprime segredos.
 set -euo pipefail
 
@@ -11,6 +12,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 APP=/var/www/fixa
 PHP=8.5
 PG=18
+FIXA_APP_ENV="${FIXA_APP_ENV:-staging}"
+FIXA_DB="${FIXA_DB:-fixa_hml}"
 export DEBIAN_FRONTEND=noninteractive
 
 step() { printf '\n==> %s\n' "$1"; }
@@ -56,10 +59,10 @@ db_password=""
 if ! sudo -u postgres psql -tAc "select 1 from pg_roles where rolname = 'fixa'" | grep -q 1; then
     db_password="$(openssl rand -hex 24)"
     sudo -u postgres psql -q -v ON_ERROR_STOP=1 -c "create role fixa login password '$db_password'"
-    sudo -u postgres createdb -O fixa fixa_hml
+    sudo -u postgres createdb -O fixa "$FIXA_DB"
 fi
 
-step ".env da homologação"
+step ".env ($FIXA_APP_ENV)"
 ENV="$APP/.env"
 if [ ! -f "$ENV" ]; then
     install -o www-data -g www-data -m 600 "$HERE/.env.example" "$ENV"
@@ -67,13 +70,13 @@ fi
 set_env() {
     if grep -q "^$1=" "$ENV"; then sed -i "s|^$1=.*|$1=$2|" "$ENV"; else echo "$1=$2" >> "$ENV"; fi
 }
-set_env APP_ENV staging
+set_env APP_ENV "$FIXA_APP_ENV"
 set_env APP_DEBUG false
 set_env APP_URL "$APP_URL"
 set_env LOG_LEVEL info
 set_env DB_HOST 127.0.0.1
 set_env DB_PORT 5432
-set_env DB_DATABASE fixa_hml
+set_env DB_DATABASE "$FIXA_DB"
 set_env DB_USERNAME fixa
 [ -n "$db_password" ] && set_env DB_PASSWORD "$db_password"
 set_env REDIS_HOST 127.0.0.1
@@ -83,11 +86,17 @@ grep -q '^FIXA_AI_PROVIDER=' "$ENV" || set_env FIXA_AI_PROVIDER fake
 unset db_password
 
 step "ClamAV: base de vírus e clamd em 127.0.0.1:3310"
-mkdir -p /etc/systemd/system/clamav-daemon.socket.d
-cat > /etc/systemd/system/clamav-daemon.socket.d/fixa.conf <<'EOF'
-[Socket]
-ListenStream=127.0.0.1:3310
-EOF
+# A porta vai no clamd.conf: o gerador do systemd do pacote lê esse arquivo e zera
+# qualquer ListenStream de drop-in, então um drop-in próprio não funciona.
+rm -f /etc/systemd/system/clamav-daemon.socket.d/fixa.conf
+for kv in "TCPSocket 3310" "TCPAddr 127.0.0.1"; do
+    key="${kv%% *}"
+    if grep -q "^$key " /etc/clamav/clamd.conf; then
+        sed -i "s/^$key .*/$kv/" /etc/clamav/clamd.conf
+    else
+        echo "$kv" >> /etc/clamav/clamd.conf
+    fi
+done
 systemctl daemon-reload
 systemctl enable --now clamav-freshclam
 for _ in $(seq 1 60); do ls /var/lib/clamav/daily.c[lv]d >/dev/null 2>&1 && break; sleep 5; done
@@ -98,7 +107,8 @@ install -m 644 "$HERE/nginx.conf" /etc/nginx/sites-available/fixa
 ln -sf /etc/nginx/sites-available/fixa /etc/nginx/sites-enabled/fixa
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
-systemctl reload nginx
+# restart, não reload: o reload não troca o 0.0.0.0:80 do site padrão por 127.0.0.1:80.
+systemctl restart nginx
 
 step "Fila e agendador como serviços"
 install -m 644 "$HERE/fixa-queue.service" /etc/systemd/system/fixa-queue.service
@@ -108,8 +118,8 @@ systemctl enable fixa-queue fixa-scheduler
 
 step "Backup diário do banco (14 dias, em /var/backups/fixa)"
 install -d -o postgres -g postgres -m 700 /var/backups/fixa
-cat > /etc/cron.d/fixa-backup <<'EOF'
-0 3 * * * postgres pg_dump -Fc fixa_hml -f /var/backups/fixa/fixa_hml-$(date +\%Y\%m\%d).dump && find /var/backups/fixa -name 'fixa_hml-*.dump' -mtime +14 -delete
+cat > /etc/cron.d/fixa-backup <<EOF
+0 3 * * * postgres pg_dump -Fc $FIXA_DB -f /var/backups/fixa/$FIXA_DB-\$(date +\\%Y\\%m\\%d).dump && find /var/backups/fixa -name '$FIXA_DB-*.dump' -mtime +14 -delete
 EOF
 
 step "Versões"
@@ -119,4 +129,4 @@ nginx -v 2>&1
 redis-server --version | cut -d' ' -f1-3
 clamd --version
 composer --version 2>/dev/null | head -1
-echo "Pronto. Próximo passo: deploy/hml/deploy.sh no Mac."
+echo "Pronto. Próximo passo: o deploy.sh do ambiente, no Mac."

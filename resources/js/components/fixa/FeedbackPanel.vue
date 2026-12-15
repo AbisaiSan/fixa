@@ -85,8 +85,7 @@ const showCorrection = computed(() => props.verdict !== 'total');
                             v-if="token.changed && showCorrection"
                             class="rounded-xs bg-errt px-0.5 text-ink"
                             >{{ token.text }}</mark
-                        ><span v-else>{{ token.text }}</span
-                        >{{ ' ' }}
+                        ><span v-else>{{ token.text }}</span>{{ ' ' }}
                     </template>
                 </TargetText>
             </div>
@@ -103,8 +102,7 @@ const showCorrection = computed(() => props.verdict !== 'total');
                             v-if="token.changed"
                             class="rounded-xs bg-okt px-0.5 text-ink"
                             >{{ token.text }}</mark
-                        ><span v-else>{{ token.text }}</span
-                        >{{ ' ' }}
+                        ><span v-else>{{ token.text }}</span>{{ ' ' }}
                     </template>
                 </TargetText>
             </div>

@@ -44,7 +44,7 @@ class WordController extends Controller
     {
         Gate::authorize('update', $word);
 
-        $validated = $request->validate([
+        $request->validate([
             'translation' => ['required', 'string', 'max:200'],
             'part_of_speech' => ['nullable', 'string', 'max:30'],
             'definition' => ['nullable', 'string', 'max:300'],
@@ -52,7 +52,11 @@ class WordController extends Controller
 
         /** @var User $user */
         $user = $request->user();
-        $edit->handle($user, $word, $validated);
+        $edit->handle($user, $word, [
+            'translation' => $request->string('translation')->value(),
+            'part_of_speech' => $this->optionalString($request, 'part_of_speech'),
+            'definition' => $this->optionalString($request, 'definition'),
+        ]);
 
         return back()->with('status', 'word-updated');
     }
@@ -150,7 +154,7 @@ class WordController extends Controller
 
     public function store(Request $request, AddOwnWord $addWord): RedirectResponse
     {
-        $validated = $request->validate([
+        $request->validate([
             'term' => ['required', 'string', 'max:120'],
             'translation' => ['nullable', 'string', 'max:200'],
             'part_of_speech' => ['nullable', 'string', 'max:30'],
@@ -160,8 +164,19 @@ class WordController extends Controller
 
         /** @var User $user */
         $user = $request->user();
-        $addWord->handle($user, $validated, $request->boolean('fill_with_ai'));
+        $addWord->handle($user, [
+            'term' => $request->string('term')->value(),
+            'translation' => $this->optionalString($request, 'translation'),
+            'part_of_speech' => $this->optionalString($request, 'part_of_speech'),
+            'definition' => $this->optionalString($request, 'definition'),
+        ], $request->boolean('fill_with_ai'));
 
         return back()->with('status', 'word-added');
+    }
+
+    /** Campo opcional já validado como string: ausente ou vazio vira null. */
+    private function optionalString(Request $request, string $key): ?string
+    {
+        return $request->filled($key) ? $request->string($key)->value() : null;
     }
 }

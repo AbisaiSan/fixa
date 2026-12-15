@@ -2,7 +2,15 @@
 
 Registro das versões em uso por ambiente (SEG-01, SEG-02 e SEG-03). Atualize este arquivo sempre que trocar a versão do PHP, do Laravel ou de uma imagem, e anote a data.
 
-Última atualização: 24/10/2026.
+Última atualização: 15/12/2026.
+
+## Avisos de segurança conferidos em 15/12/2026
+
+O `composer audit` acusava 76 avisos em 14 pacotes (13 altos, nenhum crítico): `laravel/framework`, Symfony (`http-kernel`, `serializer`, `yaml`, `http-foundation`, `routing`, `mailer`), `guzzlehttp/guzzle`, as bibliotecas de WebAuthn das passkeys (`web-auth/webauthn-lib`, `spomky-labs/pki-framework`, `spomky-labs/cbor-php`), `league/commonmark`, `nesbot/carbon` e `laravel/pint`. Todos foram corrigidos com `composer update` dentro das restrições do `composer.json`.
+
+O `npm audit` acusava 7 (2 altos): `vite-plus` (corrigido na 1.10.0) e `ws`. Os 5 moderados vinham de `minimatch` e `glob`, puxados por `@vue/test-utils` → `js-beautify`, que só aceita versões vulneráveis. Por isso há `overrides` no `package.json` (`minimatch` 11.0.13 e `glob` 14.0.9), usados só nos testes de componente. Remova os overrides quando o `js-beautify` aceitar as versões corrigidas.
+
+Os dois audits ficaram sem vulnerabilidades.
 
 ## Avisos de segurança conferidos em 24/10/2026
 
@@ -52,6 +60,21 @@ Imagem reconstruída em 24/10/2026 com o PHP 8.5.12 e conferida em execução (`
 
 Para conferir se o pacote corrigido já saiu: `./vendor/bin/sail root-shell -c "apt-get update -qq && apt-cache policy php8.5-cli"`.
 
+## Produção (VPS Hostinger, ADR 0007)
+
+| Serviço | Origem | Versão |
+| --- | --- | --- |
+| Sistema | Ubuntu 24.04.5 LTS, x86_64 | |
+| PHP | repositório do Ondřej Surý | 8.5.13 |
+| PostgreSQL | PGDG | 18.7 |
+| Redis | Ubuntu | 7.0.15 |
+| Nginx | Ubuntu | 1.24.0 |
+| ClamAV | Ubuntu | 1.5.5 |
+| Composer | instalador oficial | 2.11.4 |
+| cloudflared | repositório da Cloudflare | 2026.12.0 |
+
+Instalado em 15/12/2026. Para atualizar: `ssh fixa-prod 'apt-get update && apt-get upgrade -y && systemctl restart php8.5-fpm fixa-queue fixa-scheduler'`. O servidor já está no PHP 8.5.13, à frente do container local (8.5.12).
+
 ## CI (GitHub Actions)
 
 | Ferramenta | Versão |
@@ -64,22 +87,22 @@ Para conferir se o pacote corrigido já saiu: `./vendor/bin/sail root-shell -c "
 
 | Pacote | Versão | Restrição |
 | --- | --- | --- |
-| laravel/framework | 13.38.0 | `^13.38` |
+| laravel/framework | 13.47.0 | `^13.38` |
 | PHP exigido pelo `composer.json` | | `^8.5` |
-| inertiajs/inertia-laravel | 3.5.2 | |
-| laravel/fortify | 1.41.0 | |
-| laravel/sail | 1.69.0 | |
+| inertiajs/inertia-laravel | 3.8.0 | |
+| laravel/fortify | 1.45.0 | |
+| laravel/sail | 1.72.0 | |
 | laravel/wayfinder | 0.1.23 | |
-| pestphp/pest | 5.3.3 | |
-| larastan/larastan | 3.13.1 | |
-| laravel/pint | 1.32.1 | |
+| pestphp/pest | 5.4.0 | |
+| larastan/larastan | 3.16.0 | |
+| laravel/pint | 1.32.4 | |
 | vue | 3.5.44 | |
 | @inertiajs/vue3 | 3.9.1 | |
 | tailwindcss | 4.3.3 | |
 | typescript | 5.9.3 | |
 | reka-ui (base do shadcn-vue) | 2.11.0 | |
-| vite-plus (Vite, Vitest, Oxlint e Oxfmt) | 1.3.0 | exata |
-| vitest | 5.0.5 | |
+| vite-plus (Vite, Vitest, Oxlint e Oxfmt) | 1.10.0 (núcleo 8.4.2000) | exata |
+| vitest | 5.1.2 | |
 | vue-tsc | 3.3.13 | `~3.3.0` |
 | @fontsource/plus-jakarta-sans | 5.3.0 | exata |
 | @fontsource/gloock | 5.3.0 | exata |

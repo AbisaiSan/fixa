@@ -28,8 +28,6 @@ const tones = {
         :class="tones[tone].box"
     >
         <Icon :name="icon" :class="tones[tone].icon" />
-        <span
-            ><strong>{{ title }}</strong> <slot
-        /></span>
+        <span><strong>{{ title }}</strong> <slot /></span>
     </div>
 </template>

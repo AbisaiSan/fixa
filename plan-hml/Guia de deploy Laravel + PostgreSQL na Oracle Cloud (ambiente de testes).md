@@ -6,42 +6,42 @@ Oct 30, 2026 · @Abisai · revisado em 30/10/2026 contra o código do Fixa (ADR 
 
 Você faz as partes de navegador (contas, VM, domínio, Cloudflare). A parte do servidor eu faço por SSH, com os scripts de `deploy/hml/`, e confiro cada passo antes de marcar.
 
-| # | Passo | Quem | Situação |
-| --- | --- | --- | --- |
-| 1 | Conta na Oracle Cloud | você | ⬜ |
-| 2 | Chave SSH e VM ARM | você | ⬜ |
-| 3 | Atalho `ssh fixa-hml` e primeiro acesso | você, eu confiro | ⬜ |
-| 4 | Preparar o servidor (`provision.sh`) | eu | ⬜ |
-| 5 | Primeiro deploy (`deploy.sh`) | eu | ⬜ |
-| 6 | Domínio na Cloudflare | você | ⬜ |
-| 7 | Túnel da Cloudflare | você, eu confiro | ⬜ |
-| 8 | Proteção (Access) e publicação do endereço | você, eu confiro | ⬜ |
-| 9 | E-mail (Resend) | você, eu configuro | ⬜ |
-| 10 | IA (Gemini), opcional | você | ⬜ |
-| 11 | Teste completo e checklist de segurança | nós dois | ⬜ |
+| #   | Passo                                      | Quem               | Situação |
+| --- | ------------------------------------------ | ------------------ | -------- |
+| 1   | Conta na Oracle Cloud                      | você               | ⬜       |
+| 2   | Chave SSH e VM ARM                         | você               | ⬜       |
+| 3   | Atalho `ssh fixa-hml` e primeiro acesso    | você, eu confiro   | ⬜       |
+| 4   | Preparar o servidor (`provision.sh`)       | eu                 | ⬜       |
+| 5   | Primeiro deploy (`deploy.sh`)              | eu                 | ⬜       |
+| 6   | Domínio na Cloudflare                      | você               | ⬜       |
+| 7   | Túnel da Cloudflare                        | você, eu confiro   | ⬜       |
+| 8   | Proteção (Access) e publicação do endereço | você, eu confiro   | ⬜       |
+| 9   | E-mail (Resend)                            | você, eu configuro | ⬜       |
+| 10  | IA (Gemini), opcional                      | você               | ⬜       |
+| 11  | Teste completo e checklist de segurança    | nós dois           | ⬜       |
 
 ## O que mudou em relação à primeira versão
 
 O guia original era genérico para Laravel. Para o Fixa funcionar, estes pontos foram corrigidos:
 
-| Ponto | Antes | Agora | Por quê |
-| --- | --- | --- | --- |
-| PHP | 8.3 do Ubuntu | **8.5** do repositório do Ondřej Surý | O `composer.json` exige `^8.5`, e só a 8.5.12 em diante corrige o "PHP2Shell" (docs/versoes.md) |
-| PostgreSQL | 16 do Ubuntu | **18** do repositório oficial (PGDG) | É a versão do projeto, e as migrations usam `pg_trgm` e `unaccent` |
-| Redis | não tinha | **instalado**, só em 127.0.0.1 | Fila e cache do Fixa usam Redis |
-| Antivírus | não tinha | **ClamAV** em 127.0.0.1:3310 | Todo PDF enviado passa pelo antivírus (UPL-03). Sem ele, o upload falha |
-| PDF | não tinha | **poppler-utils** | A extração usa `pdfinfo` e `pdftotext` |
-| Limite de upload | 2 MB (padrão do PHP) | 12 MB no PHP e 14 MB no Nginx | O Fixa aceita PDF de até 10 MB |
-| Aviso de segurança do PHP | não tinha | `session.upload_progress.enabled = 0` | Mesma mitigação do container (CVE-2026-115560) |
-| Fila e agendador | "só se o app usa" | **obrigatórios**, como serviços do systemd | Processamento das aulas, plano semanal e lembretes |
-| `APP_ENV` | `production` | **`staging`** | É homologação, com dados fictícios (DAD-05) |
-| Fuso da VM | America/Fortaleza | **UTC** (padrão) | Convenção do projeto: horários em UTC |
-| Envio do código | `rsync` da pasta inteira | `git archive` do commit + `public/build` | O rsync levaria arquivos ignorados, como `tests/aulas-reais` (material real) e o `.env` |
-| Rota do túnel | `http://localhost:80` | **`http://127.0.0.1:80`** | O Nginx escuta só em 127.0.0.1; `localhost` pode ir para IPv6 e falhar |
-| IP do visitante | sempre 127.0.0.1 | `CF-Connecting-IP` no Nginx | Rate limit e auditoria precisam do IP real |
-| E-mail | não tinha | **Resend** (gratuito) | O Fixa exige e-mail verificado para entrar, e envia lembretes |
-| Cloudflare | padrão | desligar **Email Address Obfuscation** | Ela reescreve e-mails no HTML e corrompe os dados da página (Inertia) |
-| Backup | na pasta do usuário `ubuntu` | `/var/backups/fixa`, só o usuário `postgres` lê | Dump fora da pasta do app, sem acesso de outros usuários |
+| Ponto                     | Antes                        | Agora                                           | Por quê                                                                                         |
+| ------------------------- | ---------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| PHP                       | 8.3 do Ubuntu                | **8.5** do repositório do Ondřej Surý           | O `composer.json` exige `^8.5`, e só a 8.5.12 em diante corrige o "PHP2Shell" (docs/versoes.md) |
+| PostgreSQL                | 16 do Ubuntu                 | **18** do repositório oficial (PGDG)            | É a versão do projeto, e as migrations usam `pg_trgm` e `unaccent`                              |
+| Redis                     | não tinha                    | **instalado**, só em 127.0.0.1                  | Fila e cache do Fixa usam Redis                                                                 |
+| Antivírus                 | não tinha                    | **ClamAV** em 127.0.0.1:3310                    | Todo PDF enviado passa pelo antivírus (UPL-03). Sem ele, o upload falha                         |
+| PDF                       | não tinha                    | **poppler-utils**                               | A extração usa `pdfinfo` e `pdftotext`                                                          |
+| Limite de upload          | 2 MB (padrão do PHP)         | 12 MB no PHP e 14 MB no Nginx                   | O Fixa aceita PDF de até 10 MB                                                                  |
+| Aviso de segurança do PHP | não tinha                    | `session.upload_progress.enabled = 0`           | Mesma mitigação do container (CVE-2026-115560)                                                  |
+| Fila e agendador          | "só se o app usa"            | **obrigatórios**, como serviços do systemd      | Processamento das aulas, plano semanal e lembretes                                              |
+| `APP_ENV`                 | `production`                 | **`staging`**                                   | É homologação, com dados fictícios (DAD-05)                                                     |
+| Fuso da VM                | America/Fortaleza            | **UTC** (padrão)                                | Convenção do projeto: horários em UTC                                                           |
+| Envio do código           | `rsync` da pasta inteira     | `git archive` do commit + `public/build`        | O rsync levaria arquivos ignorados, como `tests/aulas-reais` (material real) e o `.env`         |
+| Rota do túnel             | `http://localhost:80`        | **`http://127.0.0.1:80`**                       | O Nginx escuta só em 127.0.0.1; `localhost` pode ir para IPv6 e falhar                          |
+| IP do visitante           | sempre 127.0.0.1             | `CF-Connecting-IP` no Nginx                     | Rate limit e auditoria precisam do IP real                                                      |
+| E-mail                    | não tinha                    | **Resend** (gratuito)                           | O Fixa exige e-mail verificado para entrar, e envia lembretes                                   |
+| Cloudflare                | padrão                       | desligar **Email Address Obfuscation**          | Ela reescreve e-mails no HTML e corrompe os dados da página (Inertia)                           |
+| Backup                    | na pasta do usuário `ubuntu` | `/var/backups/fixa`, só o usuário `postgres` lê | Dump fora da pasta do app, sem acesso de outros usuários                                        |
 
 ## Visão geral
 
@@ -97,8 +97,8 @@ Defina uma senha para a chave quando pedir (recomendado). Copie todo o texto que
 1. Menu (☰), **Compute**, **Instances**, **Create instance**.
 2. **Name:** `fixa-hml`.
 3. **Image and shape**, **Edit**:
-   - **Change image:** **Canonical Ubuntu 24.04** (não a Minimal).
-   - **Change shape:** **Ampere**, **VM.Standard.A1.Flex**, **2 OCPUs** e **12 GB**. Confira o selo **Always Free-eligible**.
+    - **Change image:** **Canonical Ubuntu 24.04** (não a Minimal).
+    - **Change shape:** **Ampere**, **VM.Standard.A1.Flex**, **2 OCPUs** e **12 GB**. Confira o selo **Always Free-eligible**.
 4. **Networking:** mantenha a rede padrão (na primeira vez, deixe criar uma) e confirme **Assign a public IPv4 address** ativado.
 5. **Add SSH keys:** **Paste public keys** e cole a chave pública.
 6. **Boot volume:** mantenha 50 GB.
@@ -250,24 +250,24 @@ O Fixa exige e-mail verificado para entrar e manda lembretes e redefinição de 
 4. **API Keys**, **Create API Key**, permissão **Sending access**, só para esse domínio. Copie a chave.
 5. Coloque a chave no `.env` da VM **você mesmo** (não cole aqui):
 
-   ```bash
-   ssh fixa-hml
-   sudo -u www-data nano /var/www/fixa/.env
-   ```
+    ```bash
+    ssh fixa-hml
+    sudo -u www-data nano /var/www/fixa/.env
+    ```
 
-   Ajuste as linhas:
+    Ajuste as linhas:
 
-   ```text
-   MAIL_MAILER=smtp
-   MAIL_SCHEME=smtp
-   MAIL_HOST=smtp.resend.com
-   MAIL_PORT=587
-   MAIL_USERNAME=resend
-   MAIL_PASSWORD=A_CHAVE_DO_RESEND
-   MAIL_FROM_ADDRESS="nao-responda@hml.SEU_DOMINIO"
-   ```
+    ```text
+    MAIL_MAILER=smtp
+    MAIL_SCHEME=smtp
+    MAIL_HOST=smtp.resend.com
+    MAIL_PORT=587
+    MAIL_USERNAME=resend
+    MAIL_PASSWORD=A_CHAVE_DO_RESEND
+    MAIL_FROM_ADDRESS="nao-responda@hml.SEU_DOMINIO"
+    ```
 
-   Salve com Ctrl + O e Enter, saia com Ctrl + X, e rode `exit`.
+    Salve com Ctrl + O e Enter, saia com Ctrl + X, e rode `exit`.
 
 **Me avise. Eu recarrego a configuração e mando um e-mail de teste.**
 
@@ -325,31 +325,31 @@ A Oracle pode recuperar VMs Always Free ociosas: 7 dias com CPU (percentil 95), 
 
 ## Problemas comuns
 
-| Sintoma | Causa provável | O que fazer |
-| --- | --- | --- |
-| 502 Bad Gateway | PHP-FPM parado | `sudo systemctl status php8.5-fpm` |
-| 500 no app | Erro do Laravel ou permissão | `sudo tail -50 /var/www/fixa/storage/logs/laravel-*.log` |
-| Erro da Cloudflare 1033 ou 530 | Túnel parado | `sudo systemctl restart cloudflared` e confira **Healthy** no painel |
-| Links em `http` ou laço de redirecionamento | `APP_URL` sem `https` ou cache antigo | Ajuste o `APP_URL` e rode o `deploy.sh` (ou `sudo -u www-data php artisan optimize` na VM) |
-| Mudei o `.env` e nada mudou | Configuração em cache | `cd /var/www/fixa && sudo -u www-data php artisan optimize` |
-| Upload de aula falha | ClamAV parado ou sem base | `sudo systemctl status clamav-daemon clamav-freshclam` |
-| Aula fica em processamento | Fila parada | `sudo systemctl status fixa-queue` e `journalctl -u fixa-queue -n 50` |
-| Lembretes não saem | Agendador parado ou e-mail sem configurar | `sudo systemctl status fixa-scheduler` e Passo 9 |
-| Tela em branco ou dados quebrados | Email Address Obfuscation ligada | Passo 6.3 |
-| Código de login não chega | E-mail fora da política ou no spam | Confira a política `Testers` e peça um novo código |
-| SSH não conecta | Regra da porta 22 ou IP mudou | Revise a regra na Default Security List |
+| Sintoma                                     | Causa provável                            | O que fazer                                                                                |
+| ------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 502 Bad Gateway                             | PHP-FPM parado                            | `sudo systemctl status php8.5-fpm`                                                         |
+| 500 no app                                  | Erro do Laravel ou permissão              | `sudo tail -50 /var/www/fixa/storage/logs/laravel-*.log`                                   |
+| Erro da Cloudflare 1033 ou 530              | Túnel parado                              | `sudo systemctl restart cloudflared` e confira **Healthy** no painel                       |
+| Links em `http` ou laço de redirecionamento | `APP_URL` sem `https` ou cache antigo     | Ajuste o `APP_URL` e rode o `deploy.sh` (ou `sudo -u www-data php artisan optimize` na VM) |
+| Mudei o `.env` e nada mudou                 | Configuração em cache                     | `cd /var/www/fixa && sudo -u www-data php artisan optimize`                                |
+| Upload de aula falha                        | ClamAV parado ou sem base                 | `sudo systemctl status clamav-daemon clamav-freshclam`                                     |
+| Aula fica em processamento                  | Fila parada                               | `sudo systemctl status fixa-queue` e `journalctl -u fixa-queue -n 50`                      |
+| Lembretes não saem                          | Agendador parado ou e-mail sem configurar | `sudo systemctl status fixa-scheduler` e Passo 9                                           |
+| Tela em branco ou dados quebrados           | Email Address Obfuscation ligada          | Passo 6.3                                                                                  |
+| Código de login não chega                   | E-mail fora da política ou no spam        | Confira a política `Testers` e peça um novo código                                         |
+| SSH não conecta                             | Regra da porta 22 ou IP mudou             | Revise a regra na Default Security List                                                    |
 
 ## Links úteis
 
-| Link | Para que serve |
-| --- | --- |
-| [Oracle Cloud Free Tier](https://www.oracle.com/cloud/free/) | Criar a conta |
-| [Console da Oracle Cloud](https://cloud.oracle.com) | VM, rede e cobrança |
-| [Recursos Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | Limites e regra de VM ociosa |
-| [Painel da Cloudflare](https://dash.cloudflare.com) | Domínio, túnel e Access |
-| [Criar um túnel pelo painel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel/) | Passo 7 |
-| [Aplicativo self-hosted no Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/) | Passo 8 |
-| [One-time PIN](https://developers.cloudflare.com/cloudflare-one/identity/one-time-pin/) | Passo 8.1 |
-| [Resend](https://resend.com/docs/send-with-smtp) | Passo 9 |
-| [Registro.br](https://registro.br) | Domínio |
-| [Deploy do Laravel](https://laravel.com/docs/deployment) | Referência do Nginx |
+| Link                                                                                                                                          | Para que serve               |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| [Oracle Cloud Free Tier](https://www.oracle.com/cloud/free/)                                                                                  | Criar a conta                |
+| [Console da Oracle Cloud](https://cloud.oracle.com)                                                                                           | VM, rede e cobrança          |
+| [Recursos Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)                          | Limites e regra de VM ociosa |
+| [Painel da Cloudflare](https://dash.cloudflare.com)                                                                                           | Domínio, túnel e Access      |
+| [Criar um túnel pelo painel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel/) | Passo 7                      |
+| [Aplicativo self-hosted no Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/)      | Passo 8                      |
+| [One-time PIN](https://developers.cloudflare.com/cloudflare-one/identity/one-time-pin/)                                                       | Passo 8.1                    |
+| [Resend](https://resend.com/docs/send-with-smtp)                                                                                              | Passo 9                      |
+| [Registro.br](https://registro.br)                                                                                                            | Domínio                      |
+| [Deploy do Laravel](https://laravel.com/docs/deployment)                                                                                      | Referência do Nginx          |

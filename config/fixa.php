@@ -66,6 +66,7 @@ return [
         // atualize com a tabela oficial do provedor; modelo sem preço custa 0.
         'prices' => [
             'gemini-3.5-flash-lite' => ['input' => env('PRICE_GEMINI_LITE_INPUT', 0), 'output' => env('PRICE_GEMINI_LITE_OUTPUT', 0)],
+            'gemini-3.7-flash' => ['input' => env('PRICE_GEMINI_FLASH_INPUT', 0), 'output' => env('PRICE_GEMINI_FLASH_OUTPUT', 0)],
             'gemini-3.8-flash' => ['input' => env('PRICE_GEMINI_FLASH_INPUT', 0), 'output' => env('PRICE_GEMINI_FLASH_OUTPUT', 0)],
         ],
 

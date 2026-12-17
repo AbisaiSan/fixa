@@ -40,7 +40,9 @@ return [
         'key' => env('GEMINI_API_KEY', ''),
         'url' => env('GEMINI_API_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'models' => [
-            'strong' => env('GEMINI_MODEL_STRONG', 'gemini-3.8-flash'),
+            // O gemini-3.8-flash e o gemini-3.5-flash travaram ou deram 503 em 17/12/2026
+            // (ADR 0008). Antes de trocar o padrão, teste o modelo com `ai:compare`.
+            'strong' => env('GEMINI_MODEL_STRONG', 'gemini-3.7-flash'),
             'light' => env('GEMINI_MODEL_LIGHT', 'gemini-3.5-flash-lite'),
         ],
         // Modelos tentados em ordem quando o principal falha (ADR 0008), separados

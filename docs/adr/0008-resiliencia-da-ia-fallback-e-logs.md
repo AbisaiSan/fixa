@@ -30,3 +30,7 @@ Subir uma aula falhava com `ai_unavailable`. A reprodução direta contra a API 
 - Os modelos de `GEMINI_FALLBACK_MODELS` precisam existir na conta: confira com `GET /v1beta/models`. Um modelo inexistente aparece como `model_not_found` no log em vez de derrubar a aula.
 - Reexecutar um job (fila) ainda refaz a revisão se um passo posterior falhou. Fica como melhoria futura, pois exige marcar o progresso por etapa na aula.
 - Depois de publicar, reiniciar o worker (`queue:restart`, ou reconstruir o container), porque o `queue:work` guarda o código em memória.
+
+## Atualização de 17/12/2026: modelo forte padrão
+
+Sondagem da API com a chave da conta: `gemini-3.8-flash` e `gemini-3.5-flash` ficaram sem responder por 40 s ou deram 503; `gemini-3.6-flash` e `gemini-3.7-flash` responderam em 5 a 25 s num pedido JSON de 25 itens, e o `gemini-3.5-flash-lite` em 5 s. O padrão do modelo forte passou a `gemini-3.7-flash`. A lista de modelos da conta (`GET /v1beta/models`) entra na rotina semanal, porque os nomes mudam e o Google tira modelos do ar sem aviso. Quem define o modelo em cada ambiente é o `.env` (`GEMINI_MODEL_STRONG`), que vale mais que o padrão do código.

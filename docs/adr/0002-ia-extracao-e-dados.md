@@ -12,7 +12,7 @@ A Jornada 2 transforma o material da aula em revisão com IA. O material pode se
 
 **IA**
 
-- Provedor inicial: **Gemini por API**, com `gemini-3.8-flash` para tarefas pesadas (revisão da aula) e `gemini-3.5-flash-lite` para as leves, ambos configuráveis por `.env`.
+- Provedor inicial: **Gemini por API**, com um modelo forte (hoje `gemini-3.7-flash`, ver ADR 0008) para tarefas pesadas (revisão da aula) e `gemini-3.5-flash-lite` para as leves, ambos configuráveis por `.env`.
 - Tudo passa pela interface própria `AiProvider` em `app/Domain/Ai`. Adaptadores: `Fake` (testes, sempre) e `Gemini`. Um adaptador compatível com a API da OpenAI fica previsto para testar Llama e outros modelos abertos depois, local (Ollama) ou hospedado (Groq, Together, OpenRouter), só trocando endereço, chave e modelo.
 - Cliente HTTP próprio e fino sobre o `Http` do Laravel, em vez do Laravel AI SDK. O SDK é oficial e estável, mas traz agentes, ferramentas e conversas, superfície que a IAS-01 proíbe dar à IA. Para poucas chamadas estruturadas, o cliente próprio é menor, sem dependência nova e fácil de simular nos testes.
 - Saída sempre estruturada: o esquema vai para o Gemini (`responseSchema`) e a resposta é validada de novo no servidor com regras do Laravel antes de salvar (IAS-02).

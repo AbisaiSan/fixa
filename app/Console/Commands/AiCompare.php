@@ -19,7 +19,7 @@ use Illuminate\Http\Client\Factory as Http;
 use Illuminate\Support\Facades\File;
 
 #[Signature('ai:compare {file : Arquivo de texto da aula, em tests/aulas-reais}
-    {--with=* : Provedores no formato provedor:modelo, ex.: gemini:gemini-3.8-flash}')]
+    {--with=* : Provedores no formato provedor:modelo, ex.: gemini:gemini-3.7-flash}')]
 #[Description('Gera a revisão da mesma aula em vários provedores e grava lado a lado (J2-B13, só local)')]
 class AiCompare extends Command
 {

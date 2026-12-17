@@ -20,6 +20,8 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -36,6 +38,7 @@ use Throwable;
 #[Timeout(300)]
 class ProcessLesson implements ShouldQueue
 {
+    use InteractsWithQueue;
     use Queueable;
 
     public function __construct(public int $lessonId) {}
@@ -70,17 +73,29 @@ class ProcessLesson implements ShouldQueue
                 $plan->for($lesson->user);
             }
         } catch (LessonRejected $exception) {
+            Log::info('lesson.rejected', $this->context($lesson) + ['failure_code' => $exception->reason]);
             $lesson->transitionTo(LessonStatus::Failed, $exception->reason);
-        } catch (AiOutputInvalidException) {
+        } catch (AiOutputInvalidException $exception) {
+            Log::warning('lesson.ai_output_invalid', $this->context($lesson) + ['failed_fields' => $exception->failedFields]);
             $lesson->transitionTo(LessonStatus::Failed, 'ai_invalid_output');
         } catch (AiBudgetExceeded) {
+            Log::warning('lesson.ai_budget_reached', $this->context($lesson));
             $lesson->transitionTo(LessonStatus::Failed, 'ai_budget_reached');
         } catch (AiProviderException $exception) {
             if ($exception->retryable) {
+                // A fila tenta de novo com espera; o motivo fica no log de cada tentativa.
+                Log::warning('lesson.ai_retry_scheduled', $this->context($lesson) + $exception->logContext());
+
                 throw $exception;
             }
 
-            $lesson->transitionTo(LessonStatus::Failed, 'ai_unavailable');
+            Log::error('lesson.ai_failed', $this->context($lesson) + $exception->logContext() + ['failure_code' => $exception->failureCode()]);
+            $lesson->transitionTo(LessonStatus::Failed, $exception->failureCode());
+        } catch (Throwable $exception) {
+            // Bug ou falha de infraestrutura (banco, disco, antivírus): registra e deixa a fila repetir.
+            Log::error('lesson.processing_error', $this->context($lesson) + ['exception' => $exception]);
+
+            throw $exception;
         }
     }
 
@@ -90,13 +105,32 @@ class ProcessLesson implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         $lesson = Lesson::withoutGlobalScopes()->find($this->lessonId);
+        $code = $exception instanceof AiProviderException ? $exception->failureCode() : 'processing_failed';
+
+        Log::error('lesson.failed_for_good', [
+            'lesson_id' => $this->lessonId,
+            'failure_code' => $code,
+            'exception' => $exception,
+        ] + ($exception instanceof AiProviderException ? $exception->logContext() : []));
 
         if ($lesson !== null && $lesson->status->canTransitionTo(LessonStatus::Failed)) {
-            $lesson->transitionTo(
-                LessonStatus::Failed,
-                $exception instanceof AiProviderException ? 'ai_unavailable' : 'processing_failed',
-            );
+            $lesson->transitionTo(LessonStatus::Failed, $code);
         }
+    }
+
+    /**
+     * Só IDs e metadados (IAS-04).
+     *
+     * @return array<string, mixed>
+     */
+    private function context(Lesson $lesson): array
+    {
+        return [
+            'lesson_id' => $lesson->id,
+            'user_id' => $lesson->user_id,
+            'status' => $lesson->status->value,
+            'attempt' => $this->job?->attempts() ?? 1,
+        ];
     }
 
     private function extract(Lesson $lesson, TextExtractor $extractor): void

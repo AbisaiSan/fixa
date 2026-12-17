@@ -47,7 +47,7 @@ class Lesson extends Model
     /** @use HasFactory<LessonFactory> */
     use BelongsToUser, HasFactory, HasPublicUlid;
 
-    public const RETRYABLE_FAILURES = ['ai_invalid_output', 'ai_unavailable', 'ai_budget_reached', 'processing_failed'];
+    public const RETRYABLE_FAILURES = ['ai_invalid_output', 'ai_unavailable', 'ai_rate_limited', 'ai_timeout', 'ai_misconfigured', 'ai_budget_reached', 'processing_failed'];
 
     /** @var array<string, mixed> */
     protected $attributes = [

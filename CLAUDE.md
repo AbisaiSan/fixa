@@ -68,6 +68,7 @@ Os comandos `npm` e o `composer test` rodam no host, não no container: o Vite+ 
 - **Papéis:** `Role::Student` e `Role::Admin`; admin só pelo comando `fixa:admin` e sempre com 2FA. O admin não lê conteúdo de aluno.
 - **Cabeçalhos e CSP:** `App\Http\Middleware\SecurityHeaders`. Script inline só com `nonce="{{ Vite::cspNonce() }}"`. Origem externa nova (fonte, CDN, API no navegador) exige mudança na CSP com justificativa.
 - **Logs:** canais em JSON com `request_id` e o ULID do usuário. O processador `RedactSensitiveData` apaga chaves como `password`, `token`, `text`, `content`, `answer`, `material` e `prompt`, e reduz exceções a classe e local. Ainda assim, nunca passe texto do aluno para o log; registre IDs.
+- **Falhas da IA:** toda falha de provedor é uma `AiProviderException` com `AiFailureReason` (ADR 0008); o código da aula vem de `failureCode()`. Em log de IA, nunca use chave com `prompt`, `text`, `content` ou `token`: o redator apaga.
 - **Auditoria:** `app(AuditLog::class)->record('acao.em_ingles', $user, [...metadados])` para login, exclusão, exportação e ações de administrador. Só IDs e metadados escalares.
 - **Erros:** páginas genéricas em `resources/views/errors/`, em pt-BR e sem detalhes.
 - **Rotina semanal:** `docs/seguranca/rotina-semanal.md`.

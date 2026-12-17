@@ -22,6 +22,9 @@ defineEmits<{ retry: [] }>();
 const RETRYABLE = [
     'ai_invalid_output',
     'ai_unavailable',
+    'ai_rate_limited',
+    'ai_timeout',
+    'ai_misconfigured',
     'ai_budget_reached',
     'processing_failed',
 ];

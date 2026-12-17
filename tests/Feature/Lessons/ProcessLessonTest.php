@@ -1,14 +1,20 @@
 <?php
 
+use App\Domain\Ai\AiFailureReason;
+use App\Domain\Ai\AiRequest;
+use App\Domain\Ai\AiResponse;
 use App\Domain\Ai\AiTask;
+use App\Domain\Ai\Contracts\AiProvider;
 use App\Domain\Ai\Exceptions\AiProviderException;
 use App\Domain\Ai\Providers\FakeAiProvider;
+use App\Domain\Ai\StructuredGenerator;
 use App\Domain\Lessons\LessonStatus;
 use App\Jobs\ProcessLesson;
 use App\Models\Lesson;
 use App\Models\LessonReview;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\AiFixtures;
@@ -126,4 +132,80 @@ test('the lesson page carries the review when ready', function () {
             ->where('review.summary', AiFixtures::lessonReview()['summary'])
             ->has('review.concepts', 1)
             ->missing('lesson.extracted_text'));
+});
+
+test('a provider failure that cannot be fixed by waiting fails the lesson with its own code', function (AiFailureReason $reason, string $code) {
+    $this->ai->respondWith(AiTask::LessonReview, AiProviderException::because($reason, 'nope', 403, 'gemini', 'gemini-x'));
+
+    runJob($this->lesson);
+
+    expect($this->lesson->fresh()->status)->toBe(LessonStatus::Failed)
+        ->and($this->lesson->fresh()->failure_reason)->toBe($code);
+})->with([
+    'chave recusada' => [AiFailureReason::Misconfigured, 'ai_misconfigured'],
+    'modelo inexistente' => [AiFailureReason::ModelNotFound, 'ai_misconfigured'],
+    'conteúdo barrado' => [AiFailureReason::Blocked, 'ai_blocked'],
+    'resposta cortada' => [AiFailureReason::Truncated, 'ai_invalid_output'],
+]);
+
+test('when retries run out the lesson keeps the reason of the last failure', function (AiFailureReason $reason, string $code) {
+    $this->lesson->forceFill(['status' => LessonStatus::Generating])->save();
+
+    (new ProcessLesson($this->lesson->id))->failed(AiProviderException::because($reason, 'busy'));
+
+    expect($this->lesson->fresh()->failure_reason)->toBe($code);
+})->with([
+    'limite' => [AiFailureReason::RateLimited, 'ai_rate_limited'],
+    'timeout' => [AiFailureReason::Timeout, 'ai_timeout'],
+    'sobrecarga' => [AiFailureReason::Overloaded, 'ai_unavailable'],
+]);
+
+test('a bug in the pipeline is logged with the exception location and then retried', function () {
+    Log::spy();
+    // Um provedor que quebra com um erro de programação, não com uma falha de IA.
+    app()->instance(AiProvider::class, new class implements AiProvider
+    {
+        public function name(): string
+        {
+            return 'broken';
+        }
+
+        public function generate(AiRequest $request): AiResponse
+        {
+            throw new RuntimeException('segredo do aluno');
+        }
+    });
+    app()->forgetInstance(StructuredGenerator::class);
+
+    expect(fn () => runJob($this->lesson))->toThrow(RuntimeException::class);
+
+    Log::shouldHaveReceived('error')->with('lesson.processing_error', Mockery::on(fn (array $context) => $context['lesson_id'] === $this->lesson->id
+        && $context['exception'] instanceof RuntimeException));
+});
+
+test('every way a lesson fails leaves a log line with ids only', function () {
+    Log::spy();
+    $this->ai->respondWith(AiTask::LessonReview, AiProviderException::because(AiFailureReason::Misconfigured, 'denied', 403, 'gemini', 'gemini-x'));
+
+    runJob($this->lesson);
+
+    Log::shouldHaveReceived('error')->with('lesson.ai_failed', Mockery::on(fn (array $context) => $context['failure_code'] === 'ai_misconfigured'
+        && $context['reason'] === 'misconfigured'
+        && $context['http_status'] === 403
+        && $context['model'] === 'gemini-x'
+        && ! str_contains(json_encode($context), 'worked here')));
+});
+
+test('a failed AI call is stored with its reason, status and duration', function () {
+    $this->ai->respondWith(AiTask::LessonReview, AiProviderException::because(AiFailureReason::Overloaded, 'busy', 503, 'gemini', 'gemini-x'));
+
+    expect(fn () => runJob($this->lesson))->toThrow(AiProviderException::class);
+
+    $call = DB::table('ai_calls')->where('task', 'lesson_review')->sole();
+
+    expect($call->outcome)->toBe('error')
+        ->and($call->error_reason)->toBe('overloaded')
+        ->and($call->http_status)->toBe(503)
+        ->and($call->model)->toBe('gemini-x')
+        ->and($call->duration_ms)->toBeInt();
 });

@@ -3,6 +3,7 @@
 namespace App\Domain\Ai;
 
 use App\Domain\Ai\Exceptions\AiBudgetExceeded;
+use App\Domain\Ai\Exceptions\AiProviderException;
 use App\Support\Audit\AuditLog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -30,9 +31,19 @@ final class AiUsage
         }
     }
 
-    public function record(AiTask $task, string $promptVersion, ?AiResponse $response, string $outcome, AiCallContext $context, string $provider): void
-    {
-        $model = $response->model ?? 'unknown';
+    public function record(
+        AiTask $task,
+        string $promptVersion,
+        ?AiResponse $response,
+        string $outcome,
+        AiCallContext $context,
+        string $provider,
+        ?AiProviderException $failure = null,
+        ?int $durationMs = null,
+    ): void {
+        // Com cadeia de modelos, quem respondeu (ou falhou por último) pode não ser o principal.
+        $provider = $response->provider ?? $failure->provider ?? $provider;
+        $model = $response->model ?? $failure->model ?? 'unknown';
         $input = $response->inputTokens ?? 0;
         $output = $response->outputTokens ?? 0;
 
@@ -44,6 +55,9 @@ final class AiUsage
             'task' => $task->value,
             'prompt_version' => $promptVersion,
             'outcome' => $outcome,
+            'error_reason' => $failure?->reason->value,
+            'http_status' => $failure?->httpStatus,
+            'duration_ms' => $durationMs,
             'input_tokens' => $input,
             'output_tokens' => $output,
             'cost_usd' => $this->cost($model, $input, $output),

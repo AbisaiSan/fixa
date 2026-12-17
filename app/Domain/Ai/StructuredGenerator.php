@@ -7,6 +7,7 @@ use App\Domain\Ai\Contracts\OutputSchema;
 use App\Domain\Ai\Exceptions\AiOutputInvalidException;
 use App\Domain\Ai\Exceptions\AiProviderException;
 use App\Domain\Ai\Prompts\PromptLibrary;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -51,16 +52,44 @@ final class StructuredGenerator
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
             $this->usage->ensureWithinBudget();
 
+            $started = hrtime(true);
+
             try {
                 $response = $this->provider->generate($request);
             } catch (AiProviderException $exception) {
-                $this->usage->record($task, $prompt->version, null, 'error', $context, $this->provider->name());
+                $duration = $this->elapsedMilliseconds($started);
+                $this->usage->record($task, $prompt->version, null, 'error', $context, $this->provider->name(), $exception, $duration);
+
+                // Só IDs e metadados: a mensagem da falha nunca leva texto do aluno (IAS-04).
+                Log::error('ai.generation_failed', $exception->logContext() + [
+                    'task' => $task->value,
+                    'template_version' => $prompt->version,
+                    'lesson_id' => $context->lessonId,
+                    'user_id' => $context->userId,
+                    'attempt' => $attempt,
+                    'duration_ms' => $duration,
+                    'trail' => $exception->trail,
+                ]);
 
                 throw $exception;
             }
 
+            $duration = $this->elapsedMilliseconds($started);
             $validator = Validator::make($response->data, $schema->rules());
-            $this->usage->record($task, $prompt->version, $response, $validator->passes() ? 'ok' : 'invalid', $context, $this->provider->name());
+            $this->usage->record($task, $prompt->version, $response, $validator->passes() ? 'ok' : 'invalid', $context, $this->provider->name(), null, $duration);
+
+            if ($validator->fails()) {
+                // Nomes dos campos que falharam, nunca os valores.
+                Log::warning('ai.output_invalid', [
+                    'task' => $task->value,
+                    'template_version' => $prompt->version,
+                    'provider' => $response->provider,
+                    'model' => $response->model,
+                    'lesson_id' => $context->lessonId,
+                    'attempt' => $attempt,
+                    'failed_fields' => array_keys($validator->failed()),
+                ]);
+            }
 
             if ($validator->passes()) {
                 return new AiResponse(
@@ -76,5 +105,10 @@ final class StructuredGenerator
         }
 
         throw new AiOutputInvalidException($failed);
+    }
+
+    private function elapsedMilliseconds(int $startedAt): int
+    {
+        return (int) round((hrtime(true) - $startedAt) / 1_000_000);
     }
 }

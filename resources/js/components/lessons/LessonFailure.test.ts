@@ -10,6 +10,10 @@ const codes = [
     'unreadable_file',
     'ai_invalid_output',
     'ai_unavailable',
+    'ai_rate_limited',
+    'ai_timeout',
+    'ai_misconfigured',
+    'ai_blocked',
     'ai_budget_reached',
 ];
 
@@ -45,6 +49,25 @@ describe('LessonFailure', () => {
 
         await aiDown.findAll('button')[0].trigger('click');
         expect(aiDown.emitted('retry')).toHaveLength(1);
+    });
+
+    it('offers retry for transient AI failures but not for a blocked material', () => {
+        const retryable = ['ai_rate_limited', 'ai_timeout', 'ai_misconfigured'];
+
+        for (const reason of retryable) {
+            const wrapper = mount(LessonFailure, {
+                props: { reason, canRetry: true },
+            });
+
+            expect(wrapper.text()).toContain('Tentar de novo');
+        }
+
+        const blocked = mount(LessonFailure, {
+            props: { reason: 'ai_blocked', canRetry: false },
+        });
+
+        expect(blocked.text()).not.toContain('Tentar de novo');
+        expect(blocked.text()).toContain('Enviar de novo');
     });
 
     it('falls back to a generic message for an unknown code', () => {

@@ -54,6 +54,11 @@ return [
     'ai' => [
         'provider' => env('FIXA_AI_PROVIDER', 'fake'),
 
+        // Tentativas por modelo antes de passar ao próximo da cadeia, e espera
+        // inicial entre elas (dobra a cada tentativa, no máximo 15 s). ADR 0008.
+        'attempts_per_model' => (int) env('FIXA_AI_ATTEMPTS_PER_MODEL', 2),
+        'retry_delay_ms' => (int) env('FIXA_AI_RETRY_DELAY_MS', 1500),
+
         // Teto mensal de gasto com IA, em dólares (IAS-03). Alerta em 80%.
         'monthly_budget_usd' => (float) env('FIXA_AI_MONTHLY_BUDGET_USD', 5),
 

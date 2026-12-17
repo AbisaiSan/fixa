@@ -43,7 +43,12 @@ return [
             'strong' => env('GEMINI_MODEL_STRONG', 'gemini-3.8-flash'),
             'light' => env('GEMINI_MODEL_LIGHT', 'gemini-3.5-flash-lite'),
         ],
-        'timeout' => (int) env('GEMINI_TIMEOUT', 120),
+        // Modelos tentados em ordem quando o principal falha (ADR 0008), separados
+        // por vírgula. Cada um deve existir na conta: confira com a lista de modelos.
+        'fallback_models' => array_values(array_filter(array_map('trim', explode(',', (string) env('GEMINI_FALLBACK_MODELS', 'gemini-3.1-flash-lite'))))),
+        // Segundos por chamada. Curto de propósito: um modelo que trava deve ceder
+        // a vez ao próximo, e o job inteiro precisa caber no timeout da fila.
+        'timeout' => (int) env('GEMINI_TIMEOUT', 60),
     ],
 
 ];

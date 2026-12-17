@@ -451,7 +451,23 @@ export const ptBR = {
         },
         ai_unavailable: {
             title: 'A IA não respondeu agora.',
-            body: 'O serviço está instável no momento. Seu material continua aqui; tente de novo em alguns minutos.',
+            body: 'O serviço está instável no momento. Tentamos de novo e trocamos de modelo, mas nenhum respondeu. Seu material continua aqui; tente de novo em alguns minutos.',
+        },
+        ai_rate_limited: {
+            title: 'A IA atingiu o limite de pedidos.',
+            body: 'O limite gratuito do serviço de IA acabou por agora. Seu material continua aqui; tente de novo daqui a alguns minutos, ou amanhã se o limite diário tiver acabado.',
+        },
+        ai_timeout: {
+            title: 'A IA demorou demais para responder.',
+            body: 'O serviço ficou lento e cancelamos a espera. Seu material continua aqui; tente de novo em alguns minutos.',
+        },
+        ai_misconfigured: {
+            title: 'A IA não está configurada direito.',
+            body: 'A chave ou o modelo de IA foi recusado pelo serviço. O problema não é o seu material: confira a configuração da IA e tente de novo. O motivo exato está no log.',
+        },
+        ai_blocked: {
+            title: 'A IA recusou este material.',
+            body: 'Os filtros de segurança do serviço barraram o conteúdo. Revise o texto, tire trechos que possam ter causado isso e envie de novo.',
         },
         ai_budget_reached: {
             title: 'Chegamos ao limite de uso da IA deste mês.',

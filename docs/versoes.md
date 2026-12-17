@@ -2,7 +2,11 @@
 
 Registro das versões em uso por ambiente (SEG-01, SEG-02 e SEG-03). Atualize este arquivo sempre que trocar a versão do PHP, do Laravel ou de uma imagem, e anote a data.
 
-Última atualização: 15/12/2026.
+Última atualização: 17/12/2026.
+
+## Avisos de segurança conferidos em 17/12/2026
+
+O `composer audit` acusou 35 avisos em 8 pacotes (8 altos, nenhum crítico): `symfony/serializer`, `http-foundation`, `http-kernel`, `mime`, `routing`, `mailer`, `error-handler` e `guzzlehttp/guzzle`, publicados depois da conferência de 15/12. Corrigidos com `composer update "symfony/*" guzzlehttp/guzzle` (Symfony 8.2.2, Guzzle 8.8.1, `guzzlehttp/psr7` 3.7.0, sem mudar o `composer.json`). O `npm audit` acusou 1 moderado em `semver` (ReDoS), corrigido com `npm audit fix`. Os dois audits ficaram sem vulnerabilidades, e Pest (757), Vitest (230), Larastan e gitleaks passaram.
 
 ## Avisos de segurança conferidos em 15/12/2026
 

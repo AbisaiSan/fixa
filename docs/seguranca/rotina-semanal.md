@@ -25,11 +25,21 @@ O workflow `security-weekly` roda `composer audit`, `npm audit` e gitleaks autom
 - [ ] Atualizar as imagens dos serviços: `./vendor/bin/sail pull && ./vendor/bin/sail up -d` (PostgreSQL, Redis, Mailpit, RustFS).
 - [ ] Docker Desktop e macOS com atualizações de segurança aplicadas.
 
-### 5. Repositório e contas
+### 5. IA (Gemini)
+- [ ] Os modelos configurados ainda existem na conta e respondem (ADR 0008). O Google renomeia e tira modelos do ar sem aviso, e um modelo que trava derruba o envio de aulas. Liste os modelos com a chave do `.env` (sem imprimir a chave):
+  ```bash
+  set -a; . ./.env; set +a
+  curl -s -H "x-goog-api-key: $GEMINI_API_KEY" "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" \
+    | python3 -c "import sys,json;[print(m['name']) for m in json.load(sys.stdin).get('models',[]) if 'generateContent' in m.get('supportedGenerationMethods',[])]"
+  ```
+  Confira que `GEMINI_MODEL_STRONG`, `GEMINI_MODEL_LIGHT` e `GEMINI_FALLBACK_MODELS` (e os padrões de `config/services.php`) aparecem na lista. Faça o mesmo no `.env` de produção, por `ssh fixa-prod`.
+- [ ] Um modelo novo ou suspeito: antes de adotá-lo, uma chamada pequena com limite de tempo (`curl -m 40`) e, se for o modelo forte, `ai:compare` com aula real.
+
+### 6. Repositório e contas
 - [ ] GitHub: dois fatores ativos, nenhum token pessoal sem uso ou sem validade, alertas de segurança do repositório zerados (SEG-07).
 - [ ] Nenhum segredo novo no histórico: `gitleaks git`.
 
-### 6. Registro
+### 7. Registro
 - [ ] Atualizar `docs/versoes.md` com as versões em uso e a data.
 - [ ] Se houve aviso crítico, seguir o "Procedimento para aviso crítico" do plano e registrar um ADR com a causa, o tempo até a correção e o que muda no processo.
 - [ ] Se um servidor ficou exposto sem correção, trocar as chaves dele (DAD-04).

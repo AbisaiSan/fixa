@@ -183,6 +183,17 @@ test('a lesson still processing cannot be regenerated', function () {
     Queue::assertNothingPushed();
 });
 
+test('regenerating asked by the student redoes a review that was already marked as done', function () {
+    app(FakeAiProvider::class)->respondWith(AiTask::LessonReview, AiFixtures::lessonReview());
+    $this->lesson->forceFill(['review_generated_at' => now()])->save();
+    $this->patch(route('lessons.review.update', $this->lesson), ['summary' => 'Meu resumo.']);
+
+    $this->post(route('lessons.regenerate', $this->lesson));
+
+    expect($this->review->fresh()->summary)->toBe(AiFixtures::lessonReview()['summary'])
+        ->and($this->lesson->fresh()->review_generated_at)->not->toBeNull();
+});
+
 test('regenerating replaces the edits and closes the open reports', function () {
     app(FakeAiProvider::class)->respondWith(AiTask::LessonReview, AiFixtures::lessonReview());
     $this->patch(route('lessons.review.update', $this->lesson), ['summary' => 'Meu resumo.']);

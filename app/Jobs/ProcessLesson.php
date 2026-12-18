@@ -57,7 +57,10 @@ class ProcessLesson implements ShouldQueue
             }
 
             if ($lesson->status === LessonStatus::Generating) {
-                $reviewer->review($lesson);
+                // Numa retentativa da fila a revisão já feita não é paga de novo.
+                if ($lesson->review_generated_at === null) {
+                    $reviewer->review($lesson);
+                }
                 // Cartões na mesma tarefa, só na primeira geração (J3-B1).
                 $cards->generate($lesson);
                 // Sessão de escrita da aula, também só na primeira geração (J4-B1).

@@ -49,6 +49,9 @@ final class LessonReviewer
                 'reported' => false,
             ])->save();
 
+            // A fila pula a revisão se uma etapa seguinte falhar e o job repetir.
+            $lesson->forceFill(['review_generated_at' => now()])->save();
+
             $review->reports()->open()->update(['status' => ReportStatus::Superseded]);
 
             return $review;

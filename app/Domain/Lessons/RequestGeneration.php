@@ -53,6 +53,8 @@ final class RequestGeneration
     {
         DB::transaction(function () use ($lesson, $status) {
             $lesson->transitionTo($status);
+            // Pedido do aluno: a revisão é refeita (REV-04).
+            $lesson->forceFill(['review_generated_at' => null])->save();
             $lesson->increment('regenerations');
         });
 

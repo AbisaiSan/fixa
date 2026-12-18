@@ -34,3 +34,7 @@ Subir uma aula falhava com `ai_unavailable`. A reprodução direta contra a API 
 ## Atualização de 17/12/2026: modelo forte padrão
 
 Sondagem da API com a chave da conta: `gemini-3.8-flash` e `gemini-3.5-flash` ficaram sem responder por 40 s ou deram 503; `gemini-3.6-flash` e `gemini-3.7-flash` responderam em 5 a 25 s num pedido JSON de 25 itens, e o `gemini-3.5-flash-lite` em 5 s. O padrão do modelo forte passou a `gemini-3.7-flash`. A lista de modelos da conta (`GET /v1beta/models`) entra na rotina semanal, porque os nomes mudam e o Google tira modelos do ar sem aviso. Quem define o modelo em cada ambiente é o `.env` (`GEMINI_MODEL_STRONG`), que vale mais que o padrão do código.
+
+## Atualização de 18/12/2026: a revisão não se repete na fila
+
+`lessons.review_generated_at` marca a revisão como feita, como já faziam `cards_`, `activities_` e `reading_generated_at`. Se uma etapa seguinte falha e a fila repete o `ProcessLesson`, a revisão não é paga de novo. "Regenerar" e "Tentar de novo" do aluno zeram a marca, porque aí a revisão deve ser refeita (REV-04).

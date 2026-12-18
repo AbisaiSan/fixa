@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $extracted_text
  * @property int|null $word_count
  * @property int $regenerations
+ * @property Carbon|null $review_generated_at
  * @property Carbon|null $cards_generated_at
  * @property Carbon|null $activities_generated_at
  * @property Carbon|null $reading_generated_at
@@ -64,6 +65,7 @@ class Lesson extends Model
             'extracted_text' => 'encrypted',
             'word_count' => 'integer',
             'regenerations' => 'integer',
+            'review_generated_at' => 'datetime',
             'cards_generated_at' => 'datetime',
             'activities_generated_at' => 'datetime',
             'reading_generated_at' => 'datetime',

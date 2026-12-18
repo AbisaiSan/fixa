@@ -101,6 +101,25 @@ test('an overloaded provider is retried by the queue, keeping the progress', fun
     expect($this->lesson->fresh()->status)->toBe(LessonStatus::Ready);
 });
 
+test('a queue retry after a later step failed does not pay for the review again', function () {
+    // Um provedor novo, para o erro dos cartões vir antes da resposta boa.
+    $ai = (new FakeAiProvider)
+        ->respondWith(AiTask::LessonReview, AiFixtures::lessonReview())
+        ->respondWith(AiTask::Cards, new AiProviderException('busy', retryable: true), AiFixtures::cards())
+        ->respondWith(AiTask::Activities, AiFixtures::activities())
+        ->respondWith(AiTask::Reading, AiFixtures::reading());
+    app()->instance(AiProvider::class, $ai);
+    app()->forgetInstance(StructuredGenerator::class);
+
+    expect(fn () => runJob($this->lesson))->toThrow(AiProviderException::class);
+    expect($this->lesson->fresh()->review_generated_at)->not->toBeNull();
+
+    runJob($this->lesson);
+
+    expect($this->lesson->fresh()->status)->toBe(LessonStatus::Ready);
+    $ai->assertSentCount(1, AiTask::LessonReview);
+});
+
 test('when retries run out the lesson shows as failed', function () {
     $this->lesson->forceFill(['status' => LessonStatus::Generating])->save();
 
